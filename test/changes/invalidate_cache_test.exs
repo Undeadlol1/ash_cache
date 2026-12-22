@@ -106,7 +106,7 @@ defmodule AshCache.Changes.InvalidateCacheTest do
     end
 
     defp wipe_data_layer! do
-      {:ok, _table} = Ash.DataLayer.Ets.stop(RecachedWidget)
+      Ash.DataLayer.Ets.stop(RecachedWidget)
       Process.delete({:ash_ets_table, RecachedWidget, nil})
     end
 
