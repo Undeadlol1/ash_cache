@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.3 — 2026-12-22
+
+### Changed
+
+- The docs have a new page, "Rules and limits": what is saved, what is in a key, the settings, the telemetry events and the limits, all in one place.
+
 ## 0.3.2 — 2026-12-22
 
 ### Fixed
