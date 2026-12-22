@@ -11,6 +11,7 @@ defmodule AshCache.TransactionReadTest do
 
   setup do
     :mnesia.start()
+    :mnesia.create_table(:ash_cache_transactional_widgets, attributes: [:_pkey, :val])
     previous = Application.get_env(:ash_cache, :rebuild_timeout)
     Application.put_env(:ash_cache, :rebuild_timeout, to_timeout(second: 30))
 

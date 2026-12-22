@@ -197,7 +197,9 @@ defmodule AshCache.Preparations.ReadThrough do
     cache_empty? = Keyword.get(opts, :cache_empty?, false)
     store_opts = Keyword.put(Keyword.get(opts, :store_options, []), :ttl, ttl)
 
-    hook = fn _query, records ->
+    hook = fn read, rows ->
+      records = with_next_page_row(read, rows)
+
       # ponytail: a query with combinations is never cached, because the dependency check does not walk the combinations' own filters; walk them in AshCache.Dependencies to lift this.
       if query.combination_of == [] and cacheable?(records, cache_empty?) and
            Dependencies.all_known?(query, records, Keyword.get(opts, :clear_when_changed, [])) and
@@ -207,7 +209,7 @@ defmodule AshCache.Preparations.ReadThrough do
 
       release(lease, {:ok, records})
 
-      {:ok, records}
+      {:ok, rows}
     end
 
     # Put first by hand, not with `Ash.Query.after_action/2`: that appends or
@@ -216,6 +218,14 @@ defmodule AshCache.Preparations.ReadThrough do
     # rows they already changed.
     %{query | after_action: [hook | query.after_action]}
   end
+
+  # Ash 3.39 and newer drop the page's extra row before this hook and keep
+  # only "there is a next page". A hit runs the same code over the stored rows,
+  # so one row is put back for it to drop, or every cached page would be the last.
+  defp with_next_page_row(%{context: %{pagination_more?: true}}, [_ | _] = rows),
+    do: rows ++ [List.last(rows)]
+
+  defp with_next_page_row(_read, rows), do: rows
 
   @doc false
   @spec take_served_or_stored(reference()) :: boolean()

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.2 — 2026-12-22
+
+### Fixed
+
+- With Ash 3.39 or newer, a page served from the cache said it was the last one (`more?` was `false`) when there were more rows. The first, uncached read of the same page was right. Cached pages now say the same as uncached ones.
+
 ## 0.3.1 — 2026-12-22
 
 Update if a policy or filter of a cached read checks another resource by name,

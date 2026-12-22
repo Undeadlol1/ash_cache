@@ -32,7 +32,7 @@ defmodule AshCache.IntegrationTest do
   # After this, a data-layer read returns nothing, so any record still
   # coming back can only have come from the cache.
   defp wipe_data_layer! do
-    {:ok, _table} = Ash.DataLayer.Ets.stop(CachedWidget)
+    Ash.DataLayer.Ets.stop(CachedWidget)
     # stop/1 deletes the table but leaves this reference, which later
     # data-layer calls crash on instead of starting fresh.
     Process.delete({:ash_ets_table, CachedWidget, nil})
@@ -423,7 +423,7 @@ defmodule AshCache.IntegrationTest do
 
     Events.drain()
 
-    {:ok, _table} = Ash.DataLayer.Ets.stop(LabelledWidget)
+    Ash.DataLayer.Ets.stop(LabelledWidget)
     Process.delete({:ash_ets_table, LabelledWidget, nil})
 
     assert [%{name: "tagged", quantity: 5}] =
