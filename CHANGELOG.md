@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.3.1 — 2026-12-22
+
+Update if a policy or filter of a cached read checks another resource by name,
+like `exists(MyApp.Teams.Membership, user_id == ^actor(:id))`.
+
+### Fixes
+
+- **Someone who lost access could keep seeing cached rows until the `ttl` ran
+  out.** This happened when a policy or filter checked a resource that the
+  cached one has no relationship to. Such a read is now cached only when you
+  list that resource in `clear_when_changed`, and a change to it clears the
+  cache at once. If you don't list it, the read still works, but goes to the
+  database every time.
+- Two queries that differed only in `distinct_sort` could get each other's
+  results. Each now has its own.
+- A query built with `combination_of` could get the results of a plain read.
+  Such a query is no longer cached.
+- An action's own `after_action` hooks could run a second time on rows they had
+  already changed, so a cached read could return different values than an
+  uncached one. They now run once per read.
+
 ## 0.3.0 — 2026-11-27
 
 ### Fixes

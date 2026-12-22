@@ -110,8 +110,8 @@ A key is built from:
    version value of each resource listed in `clear_when_changed`,
 3. the name of the action,
 4. for a read, everything about the query that affects its result:
-   arguments, filter, sort, limit, offset, page, distinct, select, load,
-   calculations and aggregates.
+   arguments, filter, sort, limit, offset, page, distinct, distinct sort,
+   select, load, calculations and aggregates.
    For a generic action, its arguments,
 5. the current actor and tenant.
 
@@ -232,7 +232,8 @@ In order from smallest to largest:
   resource itself or in `clear_when_changed` (a `many_to_many` counts its
   join resource too). Otherwise the read goes to the data layer every time.
   A value loaded under a name of its own (`Ash.Query.calculate/4`,
-  `Ash.Query.aggregate/4`) cannot be traced, so it is never cached. See
+  `Ash.Query.aggregate/4`) cannot be traced, so it is never cached. Neither
+  is a query built with `Ash.Query.combination_of/2`. See
   `AshCache.Dependencies`.
 - **Writes get slower.** Every write stores a new value in the cache. In one
   write-heavy test suite, caching the resource roughly doubled the suite's

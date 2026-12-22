@@ -107,8 +107,10 @@ when a requirement demands them.
   they need nothing. A read whose rows are computed from another resource
   (an aggregate, a calculation over one, or a filter, sort or policy that
   reaches another resource) is cached only when every resource it reaches
-  is in `clear_when_changed`, including a `many_to_many` join resource.
+  is in `clear_when_changed`, including a `many_to_many` join resource and a
+  resource named in `exists(OtherResource, ...)` without a relationship.
   Otherwise it always goes to the data layer. Do not shorten `ttl` for this.
+  A query with `combination_of` is never cached.
 - Do not cache values that must be exact at the moment of use: stock counts
   at checkout, balances, permissions checked for a payment.
 - The default store is in memory per node. On several nodes a write clears
