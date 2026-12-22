@@ -4,7 +4,8 @@ defmodule AshCache.Preparations.ReadThrough do
 
   On a cache hit the query result is set via `Ash.Query.set_result/2`, so
   the data layer is never called. On a miss, an `after_action` hook caches
-  the records the action returns.
+  the records the action returns, before the action's own `after_action`
+  hooks run, so those hooks run once per read, hit or miss.
 
   The cache key is derived inside a `before_action` hook, not at
   preparation time: preparations run before the framework has applied
@@ -90,7 +91,7 @@ defmodule AshCache.Preparations.ReadThrough do
   end
 
   defp rebuild(query, store, key, opts, context, lease) do
-    case Coalesce.join({store, key}) do
+    case Coalesce.join({store, key}, query.resource) do
       {:shared, records} ->
         emit_read_event(:hit, query, store)
         serve(query, records)
@@ -169,6 +170,8 @@ defmodule AshCache.Preparations.ReadThrough do
       offset: query.offset,
       page: query.page,
       distinct: query.distinct,
+      distinct_sort: query.distinct_sort,
+      combination_of: query.combination_of,
       select: query.select,
       load: query.load,
       # `Ash.Query.load/2` puts calculations and aggregates here, not in `load`.
@@ -194,17 +197,44 @@ defmodule AshCache.Preparations.ReadThrough do
     cache_empty? = Keyword.get(opts, :cache_empty?, false)
     store_opts = Keyword.put(Keyword.get(opts, :store_options, []), :ttl, ttl)
 
-    Ash.Query.after_action(query, fn _query, records ->
-      if cacheable?(records, cache_empty?) and
-           Dependencies.all_known?(query, records, Keyword.get(opts, :clear_when_changed, [])) do
-        Store.put(store, key, records, store_opts)
+    hook = fn read, rows ->
+      records = with_next_page_row(read, rows)
+
+      # ponytail: a query with combinations is never cached, because the dependency check does not walk the combinations' own filters; walk them in AshCache.Dependencies to lift this.
+      if query.combination_of == [] and cacheable?(records, cache_empty?) and
+           Dependencies.all_known?(query, records, Keyword.get(opts, :clear_when_changed, [])) and
+           Store.put(store, key, records, store_opts) == :ok do
+        mark_served_or_stored(query)
       end
 
       release(lease, {:ok, records})
 
-      {:ok, records}
-    end)
+      {:ok, rows}
+    end
+
+    # Put first by hand, not with `Ash.Query.after_action/2`: that appends or
+    # prepends by an app-wide Ash setting, and the action's own hooks must
+    # never run before this one, or a hit would run them a second time over
+    # rows they already changed.
+    %{query | after_action: [hook | query.after_action]}
   end
+
+  # Ash 3.39 and newer drop the page's extra row before this hook and keep
+  # only "there is a next page". A hit runs the same code over the stored rows,
+  # so one row is put back for it to drop, or every cached page would be the last.
+  defp with_next_page_row(%{context: %{pagination_more?: true}}, [_ | _] = rows),
+    do: rows ++ [List.last(rows)]
+
+  defp with_next_page_row(_read, rows), do: rows
+
+  @doc false
+  @spec take_served_or_stored(reference()) :: boolean()
+  def take_served_or_stored(mark), do: Process.delete({:ash_cache_call, mark}) == true
+
+  defp mark_served_or_stored(%{context: %{ash_cache_call: mark}}),
+    do: Process.put({:ash_cache_call, mark}, true)
+
+  defp mark_served_or_stored(_query), do: :ok
 
   defp cacheable?(records, cache_empty?), do: cache_empty? or records not in [nil, []]
 
@@ -212,6 +242,8 @@ defmodule AshCache.Preparations.ReadThrough do
   # query, Ash would compute them again over rows it was handed, and that
   # load never returns.
   defp serve(query, records) do
+    mark_served_or_stored(query)
+
     query
     |> Ash.Query.unset(:aggregates)
     |> Ash.Query.set_result({:ok, records})

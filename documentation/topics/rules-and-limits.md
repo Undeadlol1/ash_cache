@@ -33,14 +33,17 @@ A key is built from:
    resource listed in `clear_when_changed`,
 3. the name of the action,
 4. for a read, everything about the query that affects its result:
-   arguments, filter, sort, limit, offset, page, distinct, select, load,
-   calculations and aggregates.
+   arguments, filter, sort, limit, offset, page, distinct, distinct sort,
+   select, load, calculations and aggregates.
    For a generic action, its arguments,
 5. the current actor and tenant.
 
 The key of a cached calculation holds the calculation's arguments, the
 actor, the tenant, every attribute of the record, and the value of every
 field the calculation loads (the fields its `load/3` names).
+
+The key of a code-interface function is in
+[Through a code-interface function](how-it-works.md#through-a-code-interface-function).
 
 ## Settings
 
@@ -84,7 +87,8 @@ metadata are listed in `AshCache`; for tests, use `AshCache.Testing` (see
   resource itself or in `clear_when_changed` (a `many_to_many` counts its
   join resource too). Otherwise the read goes to the data layer every time.
   A value loaded under a name of its own (`Ash.Query.calculate/4`,
-  `Ash.Query.aggregate/4`) cannot be traced, so it is never cached. See
+  `Ash.Query.aggregate/4`) cannot be traced, so it is never cached. Neither
+  is a query built with `Ash.Query.combination_of/2`. See
   `AshCache.Dependencies`.
 - **The default store is per server.** On several servers, a write clears
   the cache only on the server that made it. Sharing one cache between
@@ -99,6 +103,13 @@ metadata are listed in `AshCache`; for tests, use `AshCache.Testing` (see
 - **No sharing of simultaneous misses for calculations.** Reads and generic
   actions share one run on a server; calculations don't, so identical
   misses at the same moment each run the calculation.
+- **A code-interface hit trusts the earlier policy check.** A policy that
+  depends on something other than the actor, the arguments or data whose
+  writes clear this cache (the time, a setting) is checked again only when
+  the entry clears or runs out.
+- **Not transaction-aware.** A cached read inside a transaction can be
+  answered from the cache, so it may not see that transaction's own
+  writes, which clear the cache only after the commit.
 - **`ttl: :infinity` holds memory.** A write doesn't delete old results,
   it only stops them being used. They stay in memory until their `ttl`
   runs out, so use `:infinity` only for data that is rarely written.

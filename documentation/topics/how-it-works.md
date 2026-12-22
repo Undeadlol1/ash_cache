@@ -28,12 +28,30 @@ waiting requests stop waiting and each ask the database themselves. Change
 the limit with `rebuild_timeout`; see
 [Settings](rules-and-limits.md#settings).
 
+A read inside a database transaction never waits for, or shares with,
+another process: it asks the database itself.
+
 This happens on each server separately, whatever the store: with several
 servers, each one asks the database at most once per key at a time.
 
 Empty results are not saved by default. Otherwise a record that does not
 exist yet would keep being reported as missing until the entry expired.
 Set `cache_empty?: true` on the `read` to save them anyway.
+
+### Through a code-interface function
+
+A code-interface function of a cached read (a `define` on the resource, or
+on a domain that has `use AshCache.Domain`) looks in the cache before Ash
+does anything. Its key is the module, the function, the read's cache
+version, the arguments and every option, including the whole actor and the
+tenant. If the key is found, the stored result is returned: no query, no
+policy check, no preparation. If not, the function runs as normal and
+saves its result only when the read itself was served from or saved in
+the cache, so empty results and `clear_when_changed` follow the read's own
+rules. Errors are never saved.
+
+A plain `Ash.read/2` call has no such step: its hit is found inside the
+action, after the query is built and policies are checked.
 
 ## On a generic action call
 
@@ -69,8 +87,8 @@ What a calculation saves is in
 [What is saved](rules-and-limits.md#what-is-saved).
 
 What the key holds is in
-[What is in a key](rules-and-limits.md#what-is-in-a-key). When any of it changes, the key is
-new, so a changed record is never answered with an old result. The old
+[What is in a key](rules-and-limits.md#what-is-in-a-key). When any of it
+changes, the key is new, so a changed record is never answered with an old result. The old
 entries are not deleted; they expire after the `ttl`. Writes and
 `AshCache.invalidate/1` do not touch calculation entries, and there is no
 `clear_when_changed` for them.

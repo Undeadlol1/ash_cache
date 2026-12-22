@@ -277,7 +277,9 @@ profile's avatar. They need nothing.
 
 Values computed from another resource are part of the cached rows: counts
 and sums (aggregates), calculations that use them or reach another
-resource, and filters, sorts or policies that reach another resource.
+resource, and filters, sorts or policies that reach another resource. That
+includes a policy that names a resource without a relationship to it, such
+as `exists(MyApp.Teams.Membership, user_id == ^actor(:id))`.
 AshCache caches such a read only when every resource it reaches is in
 `clear_when_changed`. Otherwise the read goes to the database every time,
 so it is never stale. List each resource on the path, including the join

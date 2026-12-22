@@ -1,5 +1,55 @@
 # Changelog
 
+## 0.3.3 — 2026-12-22
+
+### Changed
+
+- The docs have a new page, "Rules and limits": what is saved, what is in a key, the settings, the telemetry events and the limits, all in one place.
+
+## 0.3.2 — 2026-12-22
+
+### Fixed
+
+- With Ash 3.39 or newer, a page served from the cache said it was the last one (`more?` was `false`) when there were more rows. The first, uncached read of the same page was right. Cached pages now say the same as uncached ones.
+
+## 0.3.1 — 2026-12-22
+
+Update if a policy or filter of a cached read checks another resource by name,
+like `exists(MyApp.Teams.Membership, user_id == ^actor(:id))`.
+
+### Fixes
+
+- **Someone who lost access could keep seeing cached rows until the `ttl` ran
+  out.** This happened when a policy or filter checked a resource that the
+  cached one has no relationship to. Such a read is now cached only when you
+  list that resource in `clear_when_changed`, and a change to it clears the
+  cache at once. If you don't list it, the read still works, but goes to the
+  database every time.
+- Two queries that differed only in `distinct_sort` could get each other's
+  results. Each now has its own.
+- A query built with `combination_of` could get the results of a plain read.
+  Such a query is no longer cached.
+- An action's own `after_action` hooks could run a second time on rows they had
+  already changed, so a cached read could return different values than an
+  uncached one. They now run once per read.
+
+## 0.3.0 — 2026-11-27
+
+### Fixes
+
+- A read inside a database transaction never waits for, or shares with,
+  another process's read of the same key. It used to hold its connection
+  while waiting, which could stall both for `rebuild_timeout`.
+
+### Changes
+
+- A code-interface function of a read listed in the `cache` block, on the
+  resource or on a domain, answers a repeated call from the cache without
+  running the action: one store lookup instead of the whole Ash read
+  (about 80 reductions against 22,000 in the suite). Nothing to call
+  differently; a domain with such a `define` adds `use AshCache.Domain`.
+  Everything that clears the cached read clears these entries too.
+
 ## 0.2.1 — 2026-11-06
 
 ### Changes
