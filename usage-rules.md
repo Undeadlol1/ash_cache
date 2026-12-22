@@ -6,7 +6,7 @@ when a requirement demands them.
 
 ## Setup
 
-- Add `{:ash_cache, "~> 0.2"}` and `{:cachex, "~> 3.6"}` to deps. Cachex is
+- Add `{:ash_cache, "~> 0.3"}` and `{:cachex, "~> 3.6"}` to deps. Cachex is
   the default store and is optional: skip it only if you set another adapter.
 - Add `{AshCache.Supervisor, otp_app: :my_app}` to the application's
   supervision tree exactly once, after the repo. It starts one Cachex store
@@ -80,6 +80,20 @@ when a requirement demands them.
   reads or actions. Waiters give up after
   `config :ash_cache, rebuild_timeout: ms` (default 5000) and run for
   themselves.
+- A code-interface function (`define`, and its `!` form) of a read listed
+  in the `cache` block answers a repeated call from the cache without
+  running the action: no query, policy check or preparation, one store
+  lookup. Prefer calling cached reads through their code interface. A
+  `define` on a domain needs `use AshCache.Domain` after `use Ash.Domain`;
+  resource `define`s need nothing. The entry is keyed on the module, the
+  function, its arguments and every option (the whole actor, the tenant),
+  kept only when the read itself was served from or stored in the cache,
+  uses the read's `ttl`, and clears with the read's entries. Errors are
+  never kept. A plain `Ash.read/2` call still runs the action. A policy that
+  depends on anything other than the actor, the arguments or data whose
+  writes clear this cache is checked again only when the entry clears or
+  expires. Not transaction-aware. `context: %{ash_cache: :bypass}` skips it.
+  A hit emits `[:ash_cache, :read, :hit]`.
 - Cache only reads that are hot and tolerate staleness up to their `ttl`.
   Choose `ttl` per read: long for content that rarely changes, short for
   results that change without a write (time-based filters, data written
@@ -93,8 +107,10 @@ when a requirement demands them.
   they need nothing. A read whose rows are computed from another resource
   (an aggregate, a calculation over one, or a filter, sort or policy that
   reaches another resource) is cached only when every resource it reaches
-  is in `clear_when_changed`, including a `many_to_many` join resource.
+  is in `clear_when_changed`, including a `many_to_many` join resource and a
+  resource named in `exists(OtherResource, ...)` without a relationship.
   Otherwise it always goes to the data layer. Do not shorten `ttl` for this.
+  A query with `combination_of` is never cached.
 - Do not cache values that must be exact at the moment of use: stock counts
   at checkout, balances, permissions checked for a payment.
 - The default store is in memory per node. On several nodes a write clears

@@ -8,8 +8,8 @@ defmodule AshCache.Key do
     * the resource's current cache version (see `AshCache.CacheVersion`)
     * the action name
     * the whole query shape — arguments, `filter`, `sort`, `limit`, `offset`,
-      `page`, `distinct`, `select`, `load`, `calculations` and
-      `aggregates` (assembled in
+      `page`, `distinct`, `distinct_sort`, `combination_of`, `select`,
+      `load`, `calculations` and `aggregates` (assembled in
       `AshCache.Preparations.ReadThrough`). `filter` is the load-bearing one:
       the policy authorizer has already folded its filter checks into it by
       the time the key is derived, so it is what stops an unauthorized read
@@ -23,6 +23,11 @@ defmodule AshCache.Key do
       (`AshCache.Calculations.CalculateThrough`); there is no version
     * the actor and tenant, so cached results never leak across actors
       or tenants
+
+  A cached read's code-interface function keys its own entries on the call
+  itself, with no query built: `{:ash_cache_call, module, function,
+  version, positional_args, params, opts}`, where `opts` holds the whole
+  actor, the tenant and every other option.
   """
 
   @type t ::

@@ -32,6 +32,10 @@ defmodule AshCache.Test.Library do
         clear_when_changed(unquote(clear_when_changed))
       end
 
+      code_interface do
+        define(:list, action: :read)
+      end
+
       unquote(if read_policy?, do: AshCache.Test.Library.read_policy_over_books())
       unquote(if membership_policy?, do: AshCache.Test.Library.read_policy_over_memberships())
 

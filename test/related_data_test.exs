@@ -329,6 +329,19 @@ defmodule AshCache.RelatedDataTest do
 
       assert [] = Ash.read!(MembershipGuardedAuthor, actor: user)
     end
+
+    test "stops the code-interface function too, listed or not", %{user: user} do
+      for resource <- [MembershipGuardedAuthor, MembershipTrackingGuardedAuthor] do
+        create!(resource, %{name: "Ann"})
+        membership = create!(Membership, %{user_id: user.id})
+        assert [_author] = resource.list!(actor: user)
+        assert [_author] = resource.list!(actor: user)
+
+        Ash.destroy!(membership)
+
+        assert [] = resource.list!(actor: user)
+      end
+    end
   end
 
   describe "a read through a belongs_to" do
